@@ -14,12 +14,76 @@ export type Database = {
   }
   public: {
     Tables: {
+      asset_requests: {
+        Row: {
+          admin_note: string | null
+          asset_id: string | null
+          category: string | null
+          created_at: string
+          estimated_cost: number | null
+          manager_note: string | null
+          reason: string | null
+          request_id: string
+          request_type: string
+          requested_asset_name: string | null
+          requester_id: string | null
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          admin_note?: string | null
+          asset_id?: string | null
+          category?: string | null
+          created_at?: string
+          estimated_cost?: number | null
+          manager_note?: string | null
+          reason?: string | null
+          request_id?: string
+          request_type: string
+          requested_asset_name?: string | null
+          requester_id?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          admin_note?: string | null
+          asset_id?: string | null
+          category?: string | null
+          created_at?: string
+          estimated_cost?: number | null
+          manager_note?: string | null
+          reason?: string | null
+          request_id?: string
+          request_type?: string
+          requested_asset_name?: string | null
+          requester_id?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "asset_requests_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "assets"
+            referencedColumns: ["asset_id"]
+          },
+          {
+            foreignKeyName: "asset_requests_requester_id_fkey"
+            columns: ["requester_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
       assets: {
         Row: {
           asset_id: string
           asset_name: string
           category: string
           created_at: string
+          expiration_date: string | null
           purchase_cost: number | null
           serial: string | null
           status: string
@@ -30,6 +94,7 @@ export type Database = {
           asset_name: string
           category: string
           created_at?: string
+          expiration_date?: string | null
           purchase_cost?: number | null
           serial?: string | null
           status: string
@@ -40,6 +105,7 @@ export type Database = {
           asset_name?: string
           category?: string
           created_at?: string
+          expiration_date?: string | null
           purchase_cost?: number | null
           serial?: string | null
           status?: string

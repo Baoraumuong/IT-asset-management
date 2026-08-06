@@ -1,47 +1,24 @@
 "use client";
 
 import { getSupabaseBrowserClient } from "@/lib/supabase/browser-client";
-import { User } from "@supabase/supabase-js";
-import { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { AuthPage } from "./AuthPage";
-
-type EmailPasswordProps = {
-  user: User | null;
-};
 
 type Mode = "signup" | "signin" | "forgot";
 
-export default function EmailPassword({ user }: EmailPasswordProps) {
-  const router = useRouter();
+export default function EmailPassword() {
   const [mode, setMode] = useState<Mode>("signup");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [status, setStatus] = useState("");
   const supabase = getSupabaseBrowserClient();
-  const [currentUser, setCurrentUser] = useState<User | null>(user);
-
-  // auth state listener 
-  useEffect(() => {
-    const { data: listener } = supabase.auth.onAuthStateChange(
-      (event, session) => {
-        setCurrentUser(session?.user ?? null);
-        // Redirect to configuration whenever a sign-in is detected
-        if (event === "SIGNED_IN") {
-          router.push("/dashboard/configuration");
-        }
-      }
-    );
-
-    return () => {
-      listener?.subscription.unsubscribe();
-    };
-  }, [supabase, router]);
 
   // Handle form submission for sign up, sign in, and password reset
+  const [isLoading, setIsLoading] = useState(false);
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-
+    setIsLoading(true);
+    setStatus("");
     if (mode === "forgot") {
       const { error } = await supabase.auth.resetPasswordForEmail(email, {
         redirectTo: `${window.location.origin}/reset-password`,
@@ -53,6 +30,7 @@ export default function EmailPassword({ user }: EmailPasswordProps) {
         setStatus("Password reset link sent. Check your email inbox.");
       }
 
+      setIsLoading(false);
       return;
     }
 
@@ -77,9 +55,10 @@ export default function EmailPassword({ user }: EmailPasswordProps) {
       if (error) {
         setStatus(error.message);
       } else {
-        router.push("/dashboard/configuration");
+        window.location.assign("/dashboard");
       }
     }
+    setIsLoading(false);
   }
 
   return (
@@ -92,11 +71,10 @@ export default function EmailPassword({ user }: EmailPasswordProps) {
         "Receive AI-generated insights and recommendations for better asset management.",
       ]}
     >
-      {!currentUser && (
-        <form
-          className="relative  rounded-[32px] border border-black-500/30 bg-gradient-to-br from-[hsl(180,2%,89%)] via-[#e3e3e3] to-[rgb(219,222,221)] p-8 text-black shadow-[0_35px_90px_rgba(2,6,23,0.65)]"
-          onSubmit={handleSubmit}
-        >
+      <form
+        className="relative  rounded-[32px] border border-black-500/30 bg-gradient-to-br from-[hsl(180,2%,89%)] via-[#e3e3e3] to-[rgb(219,222,221)] p-8 text-black shadow-[0_35px_90px_rgba(2,6,23,0.65)]"
+        onSubmit={handleSubmit}
+      >
           <div
             className="pointer-events-none absolute -left-4 -top-4 -z-10 h-20 w-28 rounded-full bg-[radial-gradient(circle,_rgba(16,185,129,0.25),_transparent)] blur-lg"
             aria-hidden="true"
@@ -165,9 +143,10 @@ export default function EmailPassword({ user }: EmailPasswordProps) {
           </div>
           <button
             type="submit"
-            className="mt-6 inline-flex w-full items-center justify-center rounded-full bg-red-900 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-emerald-900/30 transition hover:bg-red-500 disabled:cursor-not-allowed disabled:bg-emerald-600/40"
+            disabled={isLoading}
+            className="mt-6 inline-flex w-full items-center justify-center rounded-full bg-red-900 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-emerald-900/30 transition hover:bg-red-500 disabled:cursor-not-allowed disabled:bg-red-600/40"
           >
-            {mode === "signup"
+            {isLoading ? "Please wait..." : mode === "signup"
               ? "Create account"
               : mode === "signin"
                 ? "Sign in"
@@ -188,8 +167,7 @@ export default function EmailPassword({ user }: EmailPasswordProps) {
               {status}
             </p>
           )}
-        </form>
-      )}
+      </form>
     </AuthPage>
   );
 }
