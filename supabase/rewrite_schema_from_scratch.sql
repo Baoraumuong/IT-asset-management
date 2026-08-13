@@ -5,9 +5,8 @@
 begin;
 
 drop table if exists public.asset_requests cascade;
-drop table if exists public.checkout_licenses cascade;
+drop table if exists public.asset_history cascade;
 drop table if exists public.checkout_assets cascade;
-drop table if exists public.software_licenses cascade;
 drop table if exists public.assets cascade;
 drop table if exists public.users cascade;
 
@@ -34,15 +33,6 @@ create table public.assets (
   created_at timestamptz not null default now()
 );
 
-create table public.software_licenses (
-  license_id uuid primary key default gen_random_uuid(),
-  software_name text not null,
-  product_key text,
-  expiration_date date,
-  total_count integer not null default 1 check (total_count >= 0),
-  created_at timestamptz not null default now()
-);
-
 create table public.checkout_assets (
   checkout_id uuid primary key default gen_random_uuid(),
   asset_id uuid not null references public.assets(asset_id) on delete cascade,
@@ -51,15 +41,6 @@ create table public.checkout_assets (
   note text,
   created_at timestamptz not null default now(),
   constraint checkout_assets_one_active_per_asset unique (asset_id)
-);
-
-create table public.checkout_licenses (
-  checkout_id uuid primary key default gen_random_uuid(),
-  license_id uuid not null references public.software_licenses(license_id) on delete cascade,
-  checked_out_to uuid not null references public.users(user_id) on delete cascade,
-  checkout_ts timestamptz not null default now(),
-  note text,
-  created_at timestamptz not null default now()
 );
 
 create table public.asset_requests (
@@ -89,13 +70,27 @@ create table public.asset_requests (
   updated_at timestamptz not null default now()
 );
 
+create table public.asset_history (
+  history_id uuid primary key default gen_random_uuid(),
+  action text not null,
+  actor_id uuid references public.users(user_id) on delete set null,
+  target_user_id uuid references public.users(user_id) on delete set null,
+  asset_id uuid references public.assets(asset_id) on delete set null,
+  request_id uuid references public.asset_requests(request_id) on delete set null,
+  note text,
+  created_at timestamptz not null default now()
+);
+
 create index assets_category_idx on public.assets(category);
 create index assets_status_idx on public.assets(status);
 create index checkout_assets_checked_out_to_idx on public.checkout_assets(checked_out_to);
-create index checkout_licenses_checked_out_to_idx on public.checkout_licenses(checked_out_to);
 create index asset_requests_requester_id_idx on public.asset_requests(requester_id);
 create index asset_requests_status_idx on public.asset_requests(status);
 create index asset_requests_type_idx on public.asset_requests(request_type);
+create index asset_history_actor_id_idx on public.asset_history(actor_id);
+create index asset_history_target_user_id_idx on public.asset_history(target_user_id);
+create index asset_history_asset_id_idx on public.asset_history(asset_id);
+create index asset_history_created_at_idx on public.asset_history(created_at desc);
 
 create or replace function public.touch_updated_at()
 returns trigger
@@ -151,10 +146,9 @@ $$;
 
 alter table public.users enable row level security;
 alter table public.assets enable row level security;
-alter table public.software_licenses enable row level security;
 alter table public.checkout_assets enable row level security;
-alter table public.checkout_licenses enable row level security;
 alter table public.asset_requests enable row level security;
+alter table public.asset_history enable row level security;
 
 create policy "Users can read their own profile"
   on public.users
@@ -194,18 +188,6 @@ create policy "Managers can delete assets"
   for delete
   using (public.is_manager());
 
-create policy "Authenticated users can read software licenses"
-  on public.software_licenses
-  for select
-  to authenticated
-  using (true);
-
-create policy "Staff can manage software licenses"
-  on public.software_licenses
-  for all
-  using (public.is_staff())
-  with check (public.is_staff());
-
 create policy "Users can read their asset checkouts"
   on public.checkout_assets
   for select
@@ -213,17 +195,6 @@ create policy "Users can read their asset checkouts"
 
 create policy "Staff can manage asset checkouts"
   on public.checkout_assets
-  for all
-  using (public.is_staff())
-  with check (public.is_staff());
-
-create policy "Users can read their license checkouts"
-  on public.checkout_licenses
-  for select
-  using (checked_out_to = auth.uid() or public.is_staff());
-
-create policy "Staff can manage license checkouts"
-  on public.checkout_licenses
   for all
   using (public.is_staff())
   with check (public.is_staff());
@@ -248,6 +219,16 @@ create policy "Managers can delete requests"
   on public.asset_requests
   for delete
   using (public.is_manager());
+
+create policy "Users can read their related asset history"
+  on public.asset_history
+  for select
+  using (actor_id = auth.uid() or target_user_id = auth.uid() or public.is_staff());
+
+create policy "Authenticated users can append asset history"
+  on public.asset_history
+  for insert
+  with check (actor_id = auth.uid());
 
 create or replace function public.handle_new_auth_user()
 returns trigger
@@ -279,15 +260,12 @@ insert into public.assets (asset_name, category, serial, status, purchase_cost, 
 values
   ('Dell Latitude 5420', 'Laptop', 'DL-5420-001', 'ready to deploy', 940.00, 1),
   ('Logitech MeetUp', 'Conference', 'LM-ROOM-102', 'ready to deploy', 720.00, 1),
-  ('Adobe Creative Cloud Seat', 'Software', null, 'ready to deploy', 660.00, 1);
+  ('Adobe Creative Cloud Seat', 'Software', null, 'ready to deploy', 660.00, 1),
+  ('Microsoft 365 Business Standard', 'Software', null, 'ready to deploy', null, 25),
+  ('Figma Professional', 'Software', null, 'ready to deploy', null, 10);
 
 update public.assets
 set expiration_date = current_date + interval '1 year'
 where category = 'Software';
-
-insert into public.software_licenses (software_name, product_key, expiration_date, total_count)
-values
-  ('Microsoft 365 Business Standard', null, current_date + interval '1 year', 25),
-  ('Figma Professional', null, current_date + interval '1 year', 10);
 
 commit;

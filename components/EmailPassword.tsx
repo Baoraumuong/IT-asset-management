@@ -39,7 +39,7 @@ export default function EmailPassword() {
         email,
         password,
         options: {
-          emailRedirectTo: `${window.location.origin}/dashboard/configuration`,
+          emailRedirectTo: `${window.location.origin}/dashboard`,
         },
       });
       if (error) {

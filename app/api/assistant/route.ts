@@ -258,14 +258,24 @@ async function fetchDashboard(req: Request) {
   });
 }
 
-async function postDashboard(req: Request, payload: Record<string, unknown>) {
-  const res = await fetch(new URL("/api/dashboard", req.url), {
-    method: "POST",
+async function callRestApi(
+  req: Request,
+  path: string,
+  {
+    method = "POST",
+    body,
+  }: {
+    method?: "POST" | "PATCH" | "DELETE";
+    body?: Record<string, unknown>;
+  } = {}
+) {
+  const res = await fetch(new URL(path, req.url), {
+    method,
     headers: {
       "Content-Type": "application/json",
       cookie: req.headers.get("cookie") || "",
     },
-    body: JSON.stringify(payload),
+    body: body ? JSON.stringify(body) : undefined,
   });
   const json = await res.json().catch(() => ({}));
 
@@ -274,6 +284,154 @@ async function postDashboard(req: Request, payload: Record<string, unknown>) {
   }
 
   return json;
+}
+
+function pathId(value: unknown) {
+  return encodeURIComponent(String(value || ""));
+}
+
+async function postDashboardAction(req: Request, payload: Record<string, unknown>) {
+  const action = payload.action;
+
+  if (action === "request_new_resource") {
+    return callRestApi(req, "/api/asset-requests", {
+      body: {
+        requestType: "new_resource",
+        assetName: payload.assetName,
+        category: payload.category,
+        estimatedCost: payload.estimatedCost,
+        reason: payload.reason,
+      },
+    });
+  }
+
+  if (action === "request_available_asset") {
+    return callRestApi(req, "/api/asset-requests", {
+      body: {
+        requestType: "new_resource",
+        assetId: payload.assetId,
+        reason: payload.reason,
+      },
+    });
+  }
+
+  if (action === "request_check_in") {
+    return callRestApi(req, "/api/asset-requests", {
+      body: {
+        requestType: "check_in",
+        assetId: payload.assetId,
+        reason: payload.reason,
+      },
+    });
+  }
+
+  if (action === "report_broken" || action === "report_lost") {
+    return callRestApi(req, `/api/assets/${pathId(payload.assetId)}/reports`, {
+      body: {
+        reportType: action === "report_broken" ? "broken" : "lost",
+        reason: payload.reason,
+      },
+    });
+  }
+
+  if (action === "assign_asset") {
+    return callRestApi(req, "/api/checkouts", {
+      body: {
+        assetId: payload.assetId,
+        userId: payload.userId,
+        note: payload.note,
+      },
+    });
+  }
+
+  if (action === "accept_request") {
+    return callRestApi(req, `/api/asset-requests/${pathId(payload.requestId)}`, {
+      method: "PATCH",
+      body: {
+        status: "fulfilled",
+        assetId: payload.assetId,
+        note: payload.note,
+      },
+    });
+  }
+
+  if (action === "complete_check_in") {
+    return callRestApi(req, `/api/asset-requests/${pathId(payload.requestId)}`, {
+      method: "PATCH",
+      body: { status: "completed", note: payload.note },
+    });
+  }
+
+  if (action === "check_in_asset") {
+    return callRestApi(req, `/api/assets/${pathId(payload.assetId)}/checkout`, {
+      method: "DELETE",
+    });
+  }
+
+  if (action === "update_asset_status") {
+    return callRestApi(req, `/api/assets/${pathId(payload.assetId)}`, {
+      method: "PATCH",
+      body: { status: payload.status },
+    });
+  }
+
+  if (action === "reject_request") {
+    return callRestApi(req, `/api/asset-requests/${pathId(payload.requestId)}`, {
+      method: "PATCH",
+      body: { status: "rejected", note: payload.note },
+    });
+  }
+
+  if (action === "pass_purchase_request") {
+    return callRestApi(req, `/api/asset-requests/${pathId(payload.requestId)}`, {
+      method: "PATCH",
+      body: {
+        status: "pending_manager",
+        estimatedCost: payload.estimatedCost,
+        note: payload.note,
+      },
+    });
+  }
+
+  if (action === "assign_role") {
+    return callRestApi(req, `/api/users/${pathId(payload.userId)}/role`, {
+      method: "PATCH",
+      body: { role: payload.role },
+    });
+  }
+
+  if (action === "approve_purchase") {
+    return callRestApi(req, `/api/asset-requests/${pathId(payload.requestId)}`, {
+      method: "PATCH",
+      body: {
+        status: "approved",
+        purchaseCost: payload.purchaseCost,
+        serial: payload.serial,
+        expirationDate: payload.expirationDate,
+        note: payload.note,
+      },
+    });
+  }
+
+  if (action === "create_asset") {
+    return callRestApi(req, "/api/assets", {
+      body: {
+        assetName: payload.assetName,
+        category: payload.category,
+        serial: payload.serial,
+        expirationDate: payload.expirationDate,
+        purchaseCost: payload.purchaseCost,
+      },
+    });
+  }
+
+  if (action === "delete_asset") {
+    return callRestApi(req, `/api/assets/${pathId(payload.assetId)}`, {
+      method: "DELETE",
+    });
+  }
+
+  throw new Error("Unknown dashboard action.");
 }
 
 export async function POST(req: Request) {
@@ -303,7 +461,7 @@ export async function POST(req: Request) {
           const payload = await item.execute?.(input as never, {} as never);
           if (!payload || typeof payload !== "object") return { skipped: true };
           pendingActions.push(payload as Record<string, unknown>);
-          return postDashboard(req, payload as Record<string, unknown>);
+          return postDashboardAction(req, payload as Record<string, unknown>);
         },
       },
     ])

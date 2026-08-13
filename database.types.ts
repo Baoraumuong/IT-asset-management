@@ -77,6 +77,68 @@ export type Database = {
           },
         ]
       }
+      asset_history: {
+        Row: {
+          action: string
+          actor_id: string | null
+          asset_id: string | null
+          created_at: string
+          history_id: string
+          note: string | null
+          request_id: string | null
+          target_user_id: string | null
+        }
+        Insert: {
+          action: string
+          actor_id?: string | null
+          asset_id?: string | null
+          created_at?: string
+          history_id?: string
+          note?: string | null
+          request_id?: string | null
+          target_user_id?: string | null
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          asset_id?: string | null
+          created_at?: string
+          history_id?: string
+          note?: string | null
+          request_id?: string | null
+          target_user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "asset_history_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "asset_history_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "assets"
+            referencedColumns: ["asset_id"]
+          },
+          {
+            foreignKeyName: "asset_history_request_id_fkey"
+            columns: ["request_id"]
+            isOneToOne: false
+            referencedRelation: "asset_requests"
+            referencedColumns: ["request_id"]
+          },
+          {
+            foreignKeyName: "asset_history_target_user_id_fkey"
+            columns: ["target_user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
       assets: {
         Row: {
           asset_id: string
@@ -154,75 +216,6 @@ export type Database = {
             referencedColumns: ["user_id"]
           },
         ]
-      }
-      checkout_licenses: {
-        Row: {
-          checked_out_to: string
-          checkout_id: string
-          checkout_ts: string
-          created_at: string
-          license_id: string
-          note: string | null
-        }
-        Insert: {
-          checked_out_to: string
-          checkout_id?: string
-          checkout_ts?: string
-          created_at?: string
-          license_id: string
-          note?: string | null
-        }
-        Update: {
-          checked_out_to?: string
-          checkout_id?: string
-          checkout_ts?: string
-          created_at?: string
-          license_id?: string
-          note?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "checkout_licenses_checked_out_to_fkey"
-            columns: ["checked_out_to"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["user_id"]
-          },
-          {
-            foreignKeyName: "checkout_licenses_license_id_fkey"
-            columns: ["license_id"]
-            isOneToOne: false
-            referencedRelation: "software_licenses"
-            referencedColumns: ["license_id"]
-          },
-        ]
-      }
-      software_licenses: {
-        Row: {
-          created_at: string
-          expiration_date: string | null
-          license_id: string
-          product_key: string | null
-          software_name: string
-          total_count: number | null
-        }
-        Insert: {
-          created_at?: string
-          expiration_date?: string | null
-          license_id?: string
-          product_key?: string | null
-          software_name: string
-          total_count?: number | null
-        }
-        Update: {
-          created_at?: string
-          expiration_date?: string | null
-          license_id?: string
-          product_key?: string | null
-          software_name?: string
-          total_count?: number | null
-        }
-        Relationships: []
       }
       users: {
         Row: {
