@@ -27,13 +27,11 @@ NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="your-supabase-publishable-key"
 GEMINI_API_KEY="your-gemini-api-key"
 ```
 
-`NEXT_PUBLIC_SUPABASE_ANON_KEY` is also accepted as a fallback for the Supabase public key. Prefer `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` for consistency.
-
 ## Supabase Setup
 
-Run the schema in `supabase/rewrite_schema_from_scratch.sql` for a clean local/demo database, or apply the migrations in `supabase/migrations` in order for an existing project.
+Run the schema in `supabase/rewrite_schema_from_scratch.sql` 
 
-The first manager must be assigned directly in the database by a developer or database admin. There is intentionally no application-side "initial manager" bootstrap logic.
+The first manager must be assigned directly in the database by a developer or database admin.
 
 Example:
 
@@ -73,16 +71,3 @@ npm.cmd run lint
 npm.cmd run build
 ```
 
-## Inventory Mutation Transactions
-
-Several inventory workflows update multiple tables together, such as checkout creation, asset status updates, request fulfillment, and history logging. These should be handled as a single database transaction so a partial failure cannot leave an asset checked out without a matching status or request update.
-
-Recommended approach:
-
-- Move multi-step mutations into Postgres functions under `public`, such as `fulfill_asset_request`, `checkout_asset`, `check_in_asset`, and `approve_purchase_request`.
-- Put the related `insert`, `update`, and history log operations inside the function body. Postgres functions execute atomically within the calling transaction.
-- Keep permission checks in the function by deriving the caller from `auth.uid()` and checking `public.current_app_role()`.
-- Have Next.js route handlers call `supabase.rpc(...)` instead of issuing several separate table calls.
-- Keep RLS enabled, and grant execute only to authenticated users for the RPC functions that are meant to be called from the app.
-
-That keeps the API handlers thin while making inventory state transitions consistent and auditable.
