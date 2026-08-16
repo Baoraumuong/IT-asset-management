@@ -49,20 +49,17 @@ export function ManagerDashboard(props: {
 }) {
   return (
     <section className="space-y-6">
-      {props.activeView === "inventory" ? (
-        <section className="grid gap-4 lg:grid-cols-3">
-          {[
-            ["Inventory Items", props.assets.length],
-            ["Software Items", props.assets.filter((asset) => asset.category === "Software").length],
-            ["Assigned Items", props.checkouts.length],
-          ].map(([label, value]) => (
-            <div key={label} className="rounded-md border border-zinc-200 bg-white p-4 shadow-sm">
-              <div className="text-xs font-medium uppercase tracking-wide text-zinc-500">{label}</div>
-              <div className="mt-2 text-2xl font-semibold text-zinc-950">{value}</div>
-            </div>
-          ))}
-        </section>
-      ) : null}
+
+      {props.activeView == "purchase_approvals" ? (
+        <Panel title="Create a new purchase">
+          <NewAssetForm
+            newAssetForm={props.newAssetForm}
+            onSubmit={props.onCreateAsset}
+            saving={props.saving}
+            setNewAssetForm={props.setNewAssetForm}
+          />
+        </Panel>
+      ):null}
 
       {props.activeView === "purchase_approvals" ? (
         <Panel title="Manager Purchase Approvals">
@@ -121,17 +118,6 @@ export function ManagerDashboard(props: {
             saving={props.saving}
             setRoleAssignments={props.setRoleAssignments}
             users={props.users}
-          />
-        </Panel>
-      ) : null}
-
-      {props.activeView === "inventory" ? (
-        <Panel title="Create Item">
-          <NewAssetForm
-            newAssetForm={props.newAssetForm}
-            onSubmit={props.onCreateAsset}
-            saving={props.saving}
-            setNewAssetForm={props.setNewAssetForm}
           />
         </Panel>
       ) : null}

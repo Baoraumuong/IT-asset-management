@@ -1,22 +1,8 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import type { Database } from "@/database.types";
+import { getSupabasePublicEnvironment } from "@/lib/supabase/env";
 import { isSupabaseNetworkError } from "@/lib/supabase/errors";
-
-function getEnvironmentVariables() {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const supabaseAnonKey =
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ??
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-
-  if (!supabaseUrl || !supabaseAnonKey) {
-    throw new Error(
-      "Missing NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY"
-    );
-  }
-
-  return { supabaseUrl, supabaseAnonKey };
-}
 
 function copyCookies(from: NextResponse, to: NextResponse) {
   from.cookies.getAll().forEach((cookie) => {
@@ -25,7 +11,7 @@ function copyCookies(from: NextResponse, to: NextResponse) {
 }
 
 export async function proxy(request: NextRequest) {
-  const { supabaseUrl, supabaseAnonKey } = getEnvironmentVariables();
+  const { supabaseUrl, supabaseAnonKey } = getSupabasePublicEnvironment();
   let response = NextResponse.next({
     request,
   });

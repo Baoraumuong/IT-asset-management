@@ -32,14 +32,6 @@ export function isAssetStatus(value: unknown): value is AssetStatus {
   return typeof value === "string" && assetStatusOptions.includes(value as AssetStatus);
 }
 
-function isInitialManager(email?: string | null) {
-  const initialManagerEmail = process.env.INITIAL_MANAGER_EMAIL?.trim().toLowerCase();
-
-  return Boolean(
-    initialManagerEmail && email?.trim().toLowerCase() === initialManagerEmail
-  );
-}
-
 export async function getProfile() {
   const supabase = await createSupabaseServerClient();
   const {
@@ -51,9 +43,6 @@ export async function getProfile() {
     return { supabase, user: null, profile: null, role: "user" as Role };
   }
 
-  const shouldGrantManager = isInitialManager(user.email);
-  const defaultRole: Role = shouldGrantManager ? "manager" : "user";
-
   const { data: existingProfile } = await supabase
     .from("users")
     .select("*")
@@ -61,24 +50,6 @@ export async function getProfile() {
     .maybeSingle();
 
   if (existingProfile) {
-    if (shouldGrantManager && normalizeRole(existingProfile.role) !== "manager") {
-      const { data: promotedProfile } = await supabase
-        .from("users")
-        .update({ role: "manager" })
-        .eq("user_id", user.id)
-        .select("*")
-        .single();
-
-      if (promotedProfile) {
-        return {
-          supabase,
-          user,
-          profile: promotedProfile,
-          role: "manager" as Role,
-        };
-      }
-    }
-
     return {
       supabase,
       user,
@@ -97,7 +68,7 @@ export async function getProfile() {
     .insert({
       user_id: user.id,
       user_name: userName,
-      role: defaultRole,
+      role: "user",
     })
     .select("*")
     .single();
@@ -110,10 +81,10 @@ export async function getProfile() {
       ({
         user_id: user.id,
         user_name: userName,
-        role: defaultRole,
+        role: "user",
         created_at: new Date().toISOString(),
       } satisfies Profile),
-    role: normalizeRole(createdProfile?.role ?? defaultRole),
+    role: normalizeRole(createdProfile?.role ?? "user"),
   };
 }
 
