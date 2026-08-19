@@ -30,7 +30,7 @@ export async function POST(req: Request) {
   if (authError) return authError;
 
   if (!isStaff(role)) {
-    return responseError("Only staff can create inventory items.", 403);
+    return responseError("Only managers can create inventory items.", 403);
   }
 
   const body = await req.json().catch(() => null);

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server-client";
 import type { Tables } from "@/database.types";
 
-export type Role = "user" | "admin" | "manager";
+export type Role = "user" | "manager";
 export type AssetStatus = "deployed" | "ready to deploy" | "out for repair" | "out for diagnostics";
 
 type Profile = Tables<"users">;
@@ -16,16 +16,16 @@ export const assetStatusOptions: AssetStatus[] = [
 
 export function normalizeRole(role?: string | null): Role {
   const value = role?.toLowerCase();
-  if (value === "admin" || value === "manager") return value;
+  if (value === "manager") return "manager";
   return "user";
 }
 
 export function isStaff(role: Role) {
-  return role === "admin" || role === "manager";
+  return role === "manager";
 }
 
 export function isRole(value: unknown): value is Role {
-  return value === "user" || value === "admin" || value === "manager";
+  return value === "user" || value === "manager";
 }
 
 export function isAssetStatus(value: unknown): value is AssetStatus {

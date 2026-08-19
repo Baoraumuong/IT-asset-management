@@ -35,7 +35,7 @@ export async function PATCH(req: Request, context: Context) {
   if (authError) return authError;
 
   if (!isStaff(role)) {
-    return responseError("Only staff can update inventory items.", 403);
+    return responseError("Only managers can update inventory items.", 403);
   }
 
   const { assetId } = await context.params;
@@ -128,7 +128,7 @@ export async function DELETE(_req: Request, context: Context) {
   const deletedAt = new Date().toISOString();
   const { data: asset } = await supabase
     .from("assets")
-    .select("asset_id")
+    .select("asset_id, asset_name")
     .eq("asset_id", assetId)
     .maybeSingle();
 
@@ -147,8 +147,7 @@ export async function DELETE(_req: Request, context: Context) {
     supabase,
     action: "delete_asset",
     actorId: user!.id,
-    assetId,
-    note: "Removed inventory item.",
+    note: `Removed inventory item ${asset.asset_name} (${assetId}).`,
   });
   if (historyError) return responseError(historyError, 500);
 

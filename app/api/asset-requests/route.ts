@@ -72,7 +72,7 @@ export async function POST(req: Request) {
       .from("asset_requests")
       .insert({
         request_type: "new_resource",
-        status: "pending_admin",
+        status: "pending_manager",
         requester_id: user!.id,
         asset_id: assetId,
         requested_asset_name: asset.asset_name,
@@ -116,7 +116,7 @@ export async function POST(req: Request) {
     .from("asset_requests")
     .insert({
       request_type: requestType,
-      status: "pending_admin",
+      status: "pending_manager",
       requester_id: user!.id,
       asset_id: assetId,
       requested_asset_name: body?.assetName || body?.requested_asset_name || null,

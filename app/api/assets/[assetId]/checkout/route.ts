@@ -9,8 +9,8 @@ export async function DELETE(_req: Request, context: Context) {
   const { supabase, user, role, error: authError } = await requireUser();
   if (authError) return authError;
 
-  if (role !== "admin") {
-    return responseError("Only admins can check in inventory items.", 403);
+  if (role !== "manager") {
+    return responseError("Only managers can check in inventory items.", 403);
   }
 
   const { assetId } = await context.params;

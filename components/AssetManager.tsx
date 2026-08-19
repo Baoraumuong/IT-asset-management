@@ -1,7 +1,6 @@
 "use client";
 
 import React from "react";
-import { AdminDashboard } from "@/components/asset-manager/AdminDashboard";
 import { ManagerDashboard } from "@/components/asset-manager/ManagerDashboard";
 import { UserDashboard } from "@/components/asset-manager/UserDashboard";
 import { useAssetManager } from "@/components/asset-manager/useAssetManager";
@@ -22,6 +21,22 @@ export default function AssetManager() {
     );
   }
 
+  const reportBroken = (assetId: string) =>
+    manager.runRest(`/api/assets/${encodeURIComponent(assetId)}/reports`, {
+      body: {
+        reportType: "broken",
+        reason: "Item marked broken by user; replacement requested.",
+      },
+    });
+
+  const reportLost = (assetId: string) =>
+    manager.runRest(`/api/assets/${encodeURIComponent(assetId)}/reports`, {
+      body: {
+        reportType: "lost",
+        reason: "Item reported lost by user; replacement or retirement review requested.",
+      },
+    });
+
   return (
     <div className="space-y-6">
       <header className="flex flex-col gap-6 border-b border-zinc-200 pb-5 lg:flex-row lg:items-end lg:justify-between">
@@ -38,7 +53,7 @@ export default function AssetManager() {
           ].map(([label, value]) => (
             <div key={label} className="flex flex-col gap-0.5">
               <span className="text-xs text-zinc-500">{label}</span>
-              <span className="truncate text-sm font-medium text-zinc-900 capitalize">
+              <span className="truncate text-sm font-medium capitalize text-zinc-900">
                 {value}
               </span>
             </div>
@@ -91,22 +106,8 @@ export default function AssetManager() {
               body: { requestType: "check_in", assetId },
             })
           }
-          onReportBroken={(assetId) =>
-            manager.runRest(`/api/assets/${encodeURIComponent(assetId)}/reports`, {
-              body: {
-                reportType: "broken",
-                reason: "Item marked broken by user; replacement requested.",
-              },
-            })
-          }
-          onReportLost={(assetId) =>
-            manager.runRest(`/api/assets/${encodeURIComponent(assetId)}/reports`, {
-              body: {
-                reportType: "lost",
-                reason: "Item reported lost by user; replacement or retirement review requested.",
-              },
-            })
-          }
+          onReportBroken={reportBroken}
+          onReportLost={reportLost}
           onSubmitNewRequest={manager.submitNewRequest}
           requestForm={manager.requestForm}
           saving={manager.saving}
@@ -114,10 +115,9 @@ export default function AssetManager() {
         />
       ) : null}
 
-      {manager.data.role === "admin" ? (
-        <AdminDashboard
+      {manager.data.role === "manager" ? (
+        <ManagerDashboard
           activeView={manager.selectedView}
-          adminFilter={manager.adminFilter}
           assetAssignments={manager.assetAssignments}
           assets={manager.data.assets}
           assetsById={manager.lookups.assetById}
@@ -126,6 +126,29 @@ export default function AssetManager() {
           filteredRequests={manager.filteredRequests}
           history={manager.visibleHistory}
           historyAction={manager.historyAction}
+          inventoryImportSummary={manager.inventoryImportSummary}
+          managerCosts={manager.managerCosts}
+          myCheckouts={manager.myCheckouts}
+          newAssetForm={manager.newAssetForm}
+          onAcceptRequest={(requestId) =>
+            manager.runRest(`/api/asset-requests/${encodeURIComponent(requestId)}`, {
+              method: "PATCH",
+              body: {
+                status: "fulfilled",
+                assetId: manager.requestAssetAssignments[requestId],
+                note: "Accepted and assigned from inventory.",
+              },
+            })
+          }
+          onApprovePurchase={(request) =>
+            manager.runRest(`/api/asset-requests/${encodeURIComponent(request.request_id)}`, {
+              method: "PATCH",
+              body: {
+                status: "approved",
+                purchaseCost: manager.managerCosts[request.request_id] || request.estimated_cost,
+              },
+            })
+          }
           onAssignAsset={(assetId) =>
             manager.runRest("/api/checkouts", {
               body: {
@@ -135,14 +158,10 @@ export default function AssetManager() {
               },
             })
           }
-          onAcceptRequest={(requestId) =>
-            manager.runRest(`/api/asset-requests/${encodeURIComponent(requestId)}`, {
+          onAssignRole={(userId, nextRole) =>
+            manager.runRest(`/api/users/${encodeURIComponent(userId)}/role`, {
               method: "PATCH",
-              body: {
-                status: "fulfilled",
-                assetId: manager.requestAssetAssignments[requestId],
-                note: "Accepted and assigned from inventory.",
-              },
+              body: { role: nextRole },
             })
           }
           onCheckInAsset={(assetId) =>
@@ -156,7 +175,27 @@ export default function AssetManager() {
               body: { status: "completed" },
             })
           }
-          onPassPurchase={(request) =>
+          onCreateAsset={manager.submitNewAsset}
+          onDeleteAsset={(assetId) =>
+            manager.runRest(`/api/assets/${encodeURIComponent(assetId)}`, {
+              method: "DELETE",
+            })
+          }
+          onImportInventory={manager.importInventory}
+          onReject={(requestId) =>
+            manager.runRest(`/api/asset-requests/${encodeURIComponent(requestId)}`, {
+              method: "PATCH",
+              body: { status: "rejected" },
+            })
+          }
+          onRequestCheckIn={(assetId) =>
+            manager.runRest("/api/asset-requests", {
+              body: { requestType: "check_in", assetId },
+            })
+          }
+          onReportBroken={reportBroken}
+          onReportLost={reportLost}
+          onSendToPurchase={(request) =>
             manager.runRest(`/api/asset-requests/${encodeURIComponent(request.request_id)}`, {
               method: "PATCH",
               body: {
@@ -165,77 +204,26 @@ export default function AssetManager() {
               },
             })
           }
-          onReject={(requestId) =>
-            manager.runRest(`/api/asset-requests/${encodeURIComponent(requestId)}`, {
-              method: "PATCH",
-              body: { status: "rejected" },
-            })
-          }
           onStatusChange={(assetId, status) =>
             manager.runRest(`/api/assets/${encodeURIComponent(assetId)}`, {
               method: "PATCH",
               body: { status },
             })
           }
-          pendingAdminRequests={manager.pendingAdminRequests}
-          requestAssetAssignments={manager.requestAssetAssignments}
-          requestCosts={manager.requestCosts}
-          saving={manager.saving}
-          setHistoryAction={manager.setHistoryAction}
-          setAdminFilter={manager.setAdminFilter}
-          setAssetAssignments={manager.setAssetAssignments}
-          setRequestAssetAssignments={manager.setRequestAssetAssignments}
-          setRequestCosts={manager.setRequestCosts}
-          totalInventoryValue={manager.totalInventoryValue}
-          users={manager.data.users}
-          usersById={manager.lookups.userById}
-        />
-      ) : null}
-
-      {manager.data.role === "manager" ? (
-        <ManagerDashboard
-          activeView={manager.selectedView}
-          assets={manager.data.assets}
-          assetsById={manager.lookups.assetById}
-          checkouts={manager.data.checkouts}
-          history={manager.visibleHistory}
-          historyAction={manager.historyAction}
-          managerCosts={manager.managerCosts}
-          newAssetForm={manager.newAssetForm}
-          onApprovePurchase={(request) =>
-            manager.runRest(`/api/asset-requests/${encodeURIComponent(request.request_id)}`, {
-              method: "PATCH",
-              body: {
-                status: "approved",
-                purchaseCost: manager.managerCosts[request.request_id] || request.estimated_cost,
-              },
-            })
-          }
-          onReject={(requestId) =>
-            manager.runRest(`/api/asset-requests/${encodeURIComponent(requestId)}`, {
-              method: "PATCH",
-              body: { status: "rejected" },
-            })
-          }
-          onCreateAsset={manager.submitNewAsset}
-          onDeleteAsset={(assetId) =>
-            manager.runRest(`/api/assets/${encodeURIComponent(assetId)}`, {
-              method: "DELETE",
-            })
-          }
-          onAssignRole={(userId, nextRole) =>
-            manager.runRest(`/api/users/${encodeURIComponent(userId)}/role`, {
-              method: "PATCH",
-              body: { role: nextRole },
-            })
-          }
           pendingManagerRequests={manager.pendingManagerRequests}
           profile={manager.data.profile}
+          requestAssetAssignments={manager.requestAssetAssignments}
+          requestCosts={manager.requestCosts}
+          requestFilter={manager.requestFilter}
           roleAssignments={manager.roleAssignments}
           saving={manager.saving}
+          setAssetAssignments={manager.setAssetAssignments}
           setHistoryAction={manager.setHistoryAction}
           setManagerCosts={manager.setManagerCosts}
           setNewAssetForm={manager.setNewAssetForm}
+          setRequestAssetAssignments={manager.setRequestAssetAssignments}
+          setRequestCosts={manager.setRequestCosts}
+          setRequestFilter={manager.setRequestFilter}
           setRoleAssignments={manager.setRoleAssignments}
           users={manager.data.users}
           usersById={manager.lookups.userById}

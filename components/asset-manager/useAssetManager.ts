@@ -5,7 +5,7 @@ import type React from "react";
 import { emptyNewAsset, emptyNewRequest, roleNavItems } from "@/constants/asset-manager";
 import { getSupabaseBrowserClient } from "@/lib/supabase/browser-client";
 import type { DashboardData, DashboardView, Role } from "@/types/asset-manager";
-import type { AdminFilterState } from "./AdminDashboard";
+import type { RequestFilterState } from "./ManagerDashboard";
 
 export function useAssetManager() {
   const [data, setData] = useState<DashboardData | null>(null);
@@ -18,7 +18,7 @@ export function useAssetManager() {
   const [newAssetForm, setNewAssetForm] = useState(emptyNewAsset);
   const [historyStatus, setHistoryStatus] = useState("All");
   const [historyAction, setHistoryAction] = useState("All");
-  const [adminFilter, setAdminFilter] = useState<AdminFilterState>({
+  const [requestFilter, setRequestFilter] = useState<RequestFilterState>({
     category: "All",
     status: "All",
     maxCost: "",
@@ -31,6 +31,7 @@ export function useAssetManager() {
   const [assistantPrompt, setAssistantPrompt] = useState("");
   const [assistantReply, setAssistantReply] = useState("");
   const [assistantLoading, setAssistantLoading] = useState(false);
+  const [inventoryImportSummary, setInventoryImportSummary] = useState("");
 
   async function loadDashboard() {
     setError("");
@@ -168,13 +169,13 @@ export function useAssetManager() {
       const asset = request.asset_id ? lookups.assetById.get(request.asset_id) : null;
       const category = request.category || asset?.category || "";
       const cost = request.estimated_cost || asset?.purchase_cost || 0;
-      const categoryOk = adminFilter.category === "All" || category === adminFilter.category;
-      const statusOk = adminFilter.status === "All" || request.status === adminFilter.status;
-      const costOk = adminFilter.maxCost === "" || cost <= Number(adminFilter.maxCost);
+      const categoryOk = requestFilter.category === "All" || category === requestFilter.category;
+      const statusOk = requestFilter.status === "All" || request.status === requestFilter.status;
+      const costOk = requestFilter.maxCost === "" || cost <= Number(requestFilter.maxCost);
 
       return categoryOk && statusOk && costOk;
     });
-  }, [adminFilter, data, lookups.assetById]);
+  }, [requestFilter, data, lookups.assetById]);
 
   const myCheckouts = data?.checkouts.filter(
     (checkout) => checkout.checked_out_to === data.profile.user_id
@@ -187,16 +188,9 @@ export function useAssetManager() {
     historyAction === "All"
       ? data?.history || []
       : data?.history.filter((entry) => entry.action === historyAction) || [];
-  const pendingAdminRequests = filteredRequests.filter(
-    (request) => request.status === "pending_admin"
-  );
   const pendingManagerRequests = filteredRequests.filter(
     (request) => request.status === "pending_manager"
   );
-  const totalInventoryValue = data?.assets.reduce(
-    (total, asset) => total + (asset.purchase_cost || 0),
-    0
-  ) || 0;
   const navItems = data ? roleNavItems[data.role] : roleNavItems.user;
   const selectedView = navItems.some((item) => item.id === activeView)
     ? activeView
@@ -236,9 +230,39 @@ export function useAssetManager() {
     if (ok) setNewAssetForm(emptyNewAsset);
   }
 
+  async function importInventory(file: File) {
+    setSaving(true);
+    setError("");
+    setInventoryImportSummary("");
+
+    const formData = new FormData();
+    formData.append("file", file);
+
+    const res = await fetch("/api/assets/import", {
+      method: "POST",
+      body: formData,
+    });
+    const json = await res.json().catch(() => ({}));
+
+    if (!res.ok) {
+      setError(json.error || "Inventory import failed.");
+      setSaving(false);
+      return false;
+    }
+
+    await loadDashboard();
+    const skippedCount = Array.isArray(json.skipped) ? json.skipped.length : 0;
+    setInventoryImportSummary(
+      `Imported ${json.imported || 0} item${json.imported === 1 ? "" : "s"}${
+        skippedCount ? `; skipped ${skippedCount} row${skippedCount === 1 ? "" : "s"}` : ""
+      }.`
+    );
+    setSaving(false);
+    return true;
+  }
+
   return {
     activeView,
-    adminFilter,
     assetAssignments,
     assistantLoading,
     assistantPrompt,
@@ -250,6 +274,8 @@ export function useAssetManager() {
     handleLogout,
     historyAction,
     historyStatus,
+    importInventory,
+    inventoryImportSummary,
     loading,
     loggingOut,
     lookups,
@@ -258,7 +284,6 @@ export function useAssetManager() {
     myRequests,
     navItems,
     newAssetForm,
-    pendingAdminRequests,
     pendingManagerRequests,
     requestAssetAssignments,
     requestCosts,
@@ -269,7 +294,6 @@ export function useAssetManager() {
     saving,
     selectedView,
     setActiveView,
-    setAdminFilter,
     setAssetAssignments,
     setAssistantPrompt,
     setHistoryAction,
@@ -278,11 +302,12 @@ export function useAssetManager() {
     setNewAssetForm,
     setRequestAssetAssignments,
     setRequestCosts,
+    requestFilter,
+    setRequestFilter,
     setRequestForm,
     setRoleAssignments,
     submitNewAsset,
     submitNewRequest,
-    totalInventoryValue,
     visibleHistory,
   };
 }

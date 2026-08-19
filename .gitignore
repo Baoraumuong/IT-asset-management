@@ -44,3 +44,5 @@ next-env.d.ts
 #sql 
 supabase/migrations
 supabase/.temp
+
+USER_GUIDE.md

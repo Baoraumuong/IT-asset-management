@@ -35,14 +35,15 @@ export const historyActions = {
   check_in_asset: "Checked in item",
   update_asset_status: "Updated item status",
   reject_request: "Rejected request",
-  pass_purchase_request: "Passed to manager",
+  pass_purchase_request: "Sent for purchase approval",
   assign_role: "Assigned role",
   approve_purchase: "Approved purchase",
   create_asset: "Created item",
+  import_assets: "Imported items",
   delete_asset: "Removed item",
 } as Record<string, string>;
 
-export const roleOptions: Role[] = ["user", "admin", "manager"];
+export const roleOptions: Role[] = ["user", "manager"];
 
 export const assetStatusOptions: AssetStatus[] = [
   "deployed",
@@ -59,13 +60,10 @@ export const roleNavItems: Record<Role, { id: DashboardView; label: string }[]> 
     { id: "new_request", label: "New Request" },
     { id: "request_history", label: "History" },
   ],
-  admin: [
-    { id: "inventory", label: "Inventory" },
-    { id: "admin_queue", label: "Request Queue" },
-    { id: "activity_history", label: "History" },
-  ],
   manager: [
+    { id: "checked_out", label: "My assets" },
     { id: "inventory", label: "Inventory" },
+    { id: "request_queue", label: "Requests" },
     { id: "purchase_approvals", label: "Purchases" },
     { id: "role_assignments", label: "Users" },
     { id: "activity_history", label: "History" },
@@ -73,7 +71,6 @@ export const roleNavItems: Record<Role, { id: DashboardView; label: string }[]> 
 };
 
 export const statusStyles: Record<string, string> = {
-  pending_admin: "bg-amber-50 text-amber-700 ring-amber-200",
   pending_manager: "bg-violet-50 text-violet-700 ring-violet-200",
   approved: "bg-sky-50 text-sky-700 ring-sky-200",
   fulfilled: "bg-emerald-50 text-emerald-700 ring-emerald-200",

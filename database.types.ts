@@ -16,7 +16,6 @@ export type Database = {
     Tables: {
       asset_requests: {
         Row: {
-          admin_note: string | null
           asset_id: string | null
           category: string | null
           created_at: string
@@ -31,7 +30,6 @@ export type Database = {
           updated_at: string
         }
         Insert: {
-          admin_note?: string | null
           asset_id?: string | null
           category?: string | null
           created_at?: string
@@ -46,7 +44,6 @@ export type Database = {
           updated_at?: string
         }
         Update: {
-          admin_note?: string | null
           asset_id?: string | null
           category?: string | null
           created_at?: string

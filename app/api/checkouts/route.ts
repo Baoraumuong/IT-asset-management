@@ -31,8 +31,8 @@ export async function POST(req: Request) {
   const { supabase, user, role, error: authError } = await requireUser();
   if (authError) return authError;
 
-  if (role !== "admin") {
-    return responseError("Only admins can check out inventory items.", 403);
+  if (role !== "manager") {
+    return responseError("Only managers can check out inventory items.", 403);
   }
 
   const body = await req.json().catch(() => null);

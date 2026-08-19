@@ -6,8 +6,7 @@ This is a Next.js 16 app for managing IT inventory with Supabase auth, Supabase 
 
 - Email/password sign up, sign in, and password reset through Supabase Auth.
 - User dashboard for requesting assets, requesting check-ins, and reporting broken or lost items.
-- Admin dashboard for fulfilling requests, checking assets in/out, and updating inventory status.
-- Manager dashboard for purchase approvals, inventory creation/removal, and user role assignment.
+- Manager dashboard for fulfilling requests, checking assets in/out, updating inventory status, purchase approvals, inventory creation/removal, imports, and user role assignment.
 - Activity history for audit-style tracking of inventory actions.
 - AI assistant endpoint for role-scoped inventory automation.
 
@@ -31,7 +30,7 @@ GEMINI_API_KEY="your-gemini-api-key"
 
 Run the schema in `supabase/rewrite_schema_from_scratch.sql` 
 
-The first manager must be assigned directly in the database by a developer or database admin.
+The first manager must be assigned directly in the database by a developer or database owner.
 
 Example:
 

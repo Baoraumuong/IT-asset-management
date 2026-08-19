@@ -3,7 +3,7 @@ import { generateText, stepCountIs, tool } from "ai";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
-type Role = "user" | "admin" | "manager";
+type Role = "user" | "manager";
 
 const userActions = [
   "requestNewResource",
@@ -12,7 +12,7 @@ const userActions = [
   "reportBroken",
   "reportLost",
 ] as const;
-const adminActions = [
+const managerActions = [
   "acceptRequest",
   "assignAsset",
   "completeCheckIn",
@@ -20,9 +20,6 @@ const adminActions = [
   "updateAssetStatus",
   "rejectRequest",
   "passPurchaseRequest",
-] as const;
-const managerActions = [
-  "rejectRequest",
   "assignRole",
   "approvePurchase",
   "createAsset",
@@ -36,7 +33,6 @@ function responseError(message: string, status = 400) {
 function toolsForRole(role: Role) {
   const allowed = new Set<string>([
     ...userActions,
-    ...(role === "admin" ? adminActions : []),
     ...(role === "manager" ? managerActions : []),
   ]);
 
@@ -73,7 +69,7 @@ function toolsForRole(role: Role) {
       }),
     }),
     requestCheckIn: tool({
-      description: "Ask admin to check in an asset currently assigned to the signed-in user.",
+      description: "Ask a manager to check in an asset currently assigned to the signed-in user.",
       inputSchema: z.object({
         assetId: z.string().min(1),
         reason: z.string().optional(),
@@ -109,7 +105,7 @@ function toolsForRole(role: Role) {
       }),
     }),
     acceptRequest: tool({
-      description: "Admin only: accept a pending request and assign an available asset.",
+      description: "Manager only: accept a pending request and assign an available asset.",
       inputSchema: z.object({
         requestId: z.string().min(1),
         assetId: z.string().min(1),
@@ -123,7 +119,7 @@ function toolsForRole(role: Role) {
       }),
     }),
     assignAsset: tool({
-      description: "Admin only: check out an available asset directly to a user.",
+      description: "Manager only: check out an available asset directly to a user.",
       inputSchema: z.object({
         assetId: z.string().min(1),
         userId: z.string().min(1),
@@ -137,7 +133,7 @@ function toolsForRole(role: Role) {
       }),
     }),
     completeCheckIn: tool({
-      description: "Admin only: complete a pending check-in request.",
+      description: "Manager only: complete a pending check-in request.",
       inputSchema: z.object({
         requestId: z.string().min(1),
         note: z.string().optional(),
@@ -149,12 +145,12 @@ function toolsForRole(role: Role) {
       }),
     }),
     checkInAsset: tool({
-      description: "Admin only: check in an asset directly.",
+      description: "Manager only: check in an asset directly.",
       inputSchema: z.object({ assetId: z.string().min(1) }),
       execute: ({ assetId }) => ({ action: "check_in_asset", assetId }),
     }),
     updateAssetStatus: tool({
-      description: "Admin only: update an inventory asset status.",
+      description: "Manager only: update an inventory asset status.",
       inputSchema: z.object({
         assetId: z.string().min(1),
         status: z.enum([
@@ -171,7 +167,7 @@ function toolsForRole(role: Role) {
       }),
     }),
     rejectRequest: tool({
-      description: "Staff only: reject an asset request.",
+      description: "Manager only: reject an asset request.",
       inputSchema: z.object({
         requestId: z.string().min(1),
         note: z.string().optional(),
@@ -183,7 +179,7 @@ function toolsForRole(role: Role) {
       }),
     }),
     passPurchaseRequest: tool({
-      description: "Admin only: pass a request to manager for purchase approval.",
+      description: "Manager only: send a request for purchase approval.",
       inputSchema: z.object({
         requestId: z.string().min(1),
         estimatedCost: z.number().optional(),
@@ -200,7 +196,7 @@ function toolsForRole(role: Role) {
       description: "Manager only: assign a role to another user.",
       inputSchema: z.object({
         userId: z.string().min(1),
-        role: z.enum(["user", "admin", "manager"]),
+        role: z.enum(["user", "manager"]),
       }),
       execute: ({ userId, role }) => ({
         action: "assign_role",

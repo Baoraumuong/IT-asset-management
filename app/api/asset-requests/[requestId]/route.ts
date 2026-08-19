@@ -43,7 +43,7 @@ export async function PATCH(req: Request, context: Context) {
   if (authError) return authError;
 
   if (!isStaff(role)) {
-    return responseError("Only staff can update asset requests.", 403);
+    return responseError("Only managers can update asset requests.", 403);
   }
 
   const { requestId } = await context.params;
@@ -61,23 +61,23 @@ export async function PATCH(req: Request, context: Context) {
   }
 
   if (nextStatus === "fulfilled") {
-    if (role !== "admin") return responseError("Only admins can accept inventory requests.", 403);
+    if (role !== "manager") return responseError("Only managers can accept inventory requests.", 403);
     return fulfillRequest({ supabase, request, requestId, actorId: user!.id, body });
   }
 
   if (nextStatus === "completed") {
-    if (role !== "admin") return responseError("Only admins can complete check-in requests.", 403);
+    if (role !== "manager") return responseError("Only managers can complete check-in requests.", 403);
     return completeCheckIn({ supabase, request, requestId, actorId: user!.id, body });
   }
 
   if (nextStatus === "pending_manager") {
-    if (role !== "admin") return responseError("Only admins can pass requests to managers.", 403);
+    if (role !== "manager") return responseError("Only managers can send requests for purchase approval.", 403);
 
     const { data: updated, error } = await supabase
       .from("asset_requests")
       .update({
         status: "pending_manager",
-        admin_note: noteOrFallback(body?.note, "Inventory unavailable; requesting purchase approval."),
+        manager_note: noteOrFallback(body?.note, "Inventory unavailable; purchase approval requested."),
         estimated_cost: Number(body?.estimatedCost ?? body?.estimated_cost) || null,
         updated_at: now,
       })
@@ -93,7 +93,7 @@ export async function PATCH(req: Request, context: Context) {
       targetUserId: request.requester_id,
       assetId: request.asset_id,
       requestId,
-      note: noteOrFallback(body?.note, "Passed request to manager for purchase approval."),
+      note: noteOrFallback(body?.note, "Sent request for purchase approval."),
     });
     if (historyError) return responseError(historyError, 500);
 
@@ -110,8 +110,7 @@ export async function PATCH(req: Request, context: Context) {
       .from("asset_requests")
       .update({
         status: "rejected",
-        admin_note: role === "admin" ? optionalString(body?.note) : request.admin_note,
-        manager_note: role === "manager" ? optionalString(body?.note) : request.manager_note,
+        manager_note: optionalString(body?.note),
         updated_at: now,
       })
       .eq("request_id", requestId)
@@ -180,8 +179,8 @@ async function fulfillRequest({
   const assetId = String(body?.assetId || body?.asset_id || "");
 
   if (!assetId) return responseError("assetId is required.", 400);
-  if (request.status !== "pending_admin") {
-    return responseError("Only pending admin requests can be accepted.", 400);
+  if (request.status !== "pending_manager") {
+    return responseError("Only pending manager requests can be accepted.", 400);
   }
   if (!request.requester_id) {
     return responseError("This request has no requester to assign to.", 400);
@@ -229,7 +228,7 @@ async function fulfillRequest({
     .update({
       status: "fulfilled",
       asset_id: assetId,
-      admin_note: optionalString(body?.note),
+      manager_note: optionalString(body?.note),
       updated_at: new Date().toISOString(),
     })
     .eq("request_id", requestId)
@@ -285,7 +284,7 @@ async function completeCheckIn({
     .from("asset_requests")
     .update({
       status: "completed",
-      admin_note: optionalString(body?.note),
+      manager_note: optionalString(body?.note),
       updated_at: new Date().toISOString(),
     })
     .eq("request_id", requestId)

@@ -9,13 +9,14 @@ import type {
   DashboardView,
   NewRequestFormState,
 } from "@/types/asset-manager";
-import { itemId, timestamp } from "@/lib/utils/formatting";
+import { itemId } from "@/lib/utils/formatting";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Panel } from "@/components/ui/Panel";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import {
   ActivityHistoryTable,
   HistoryActionFilter,
+  MyAssetsPanel,
   NewRequestForm,
   RequestTable,
 } from "./shared";
@@ -105,53 +106,14 @@ export function UserDashboard(props: {
 
       {props.activeView === "checked_out" ? (
         <Panel title="Checked Out Items">
-          <div className="divide-y divide-zinc-200">
-            {props.myCheckouts.length ? (
-              props.myCheckouts.map((checkout) => {
-                const asset = props.assetsById.get(checkout.asset_id);
-                return (
-                  <div key={checkout.checkout_id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
-                    <div>
-                      <div className="font-medium text-zinc-950">{asset?.asset_name || checkout.asset_id}</div>
-                      <div className="mt-1 text-sm text-zinc-500">
-                        ID {itemId(checkout.asset_id)} - {asset?.category || "Asset"} checked out on{" "}
-                        {timestamp(checkout.checkout_ts)}
-                      </div>
-                      <div className="mt-2"><StatusBadge status={asset?.status || "deployed"} /></div>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      <button
-                        className="rounded-md border border-zinc-300 px-3 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50"
-                        disabled={props.saving}
-                        onClick={() => props.onRequestCheckIn(checkout.asset_id)}
-                        type="button"
-                      >
-                        Return Item
-                      </button>
-                      <button
-                        className="rounded-md border border-rose-200 px-3 py-2 text-sm font-medium text-rose-700 hover:bg-rose-50"
-                        disabled={props.saving}
-                        onClick={() => props.onReportBroken(checkout.asset_id)}
-                        type="button"
-                      >
-                        Mark Broken
-                      </button>
-                      <button
-                        className="rounded-md border border-zinc-300 px-3 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50"
-                        disabled={props.saving}
-                        onClick={() => props.onReportLost(checkout.asset_id)}
-                        type="button"
-                      >
-                        Report Lost
-                      </button>
-                    </div>
-                  </div>
-                );
-              })
-            ) : (
-              <EmptyState text="No assets are checked out to you." />
-            )}
-          </div>
+          <MyAssetsPanel
+            assetsById={props.assetsById}
+            myCheckouts={props.myCheckouts}
+            onRequestCheckIn={props.onRequestCheckIn}
+            onReportBroken={props.onReportBroken}
+            onReportLost={props.onReportLost}
+            saving={props.saving}
+          />
         </Panel>
       ) : null}
 
@@ -177,7 +139,6 @@ export function UserDashboard(props: {
                 onChange={(event) => props.onHistoryStatusChange(event.target.value)}
               >
                 <option>All</option>
-                <option value="pending_admin">Pending admin</option>
                 <option value="pending_manager">Pending manager</option>
                 <option value="approved">Approved</option>
                 <option value="fulfilled">Fulfilled</option>

@@ -15,7 +15,7 @@ create extension if not exists pgcrypto;
 create table public.users (
   user_id uuid primary key references auth.users(id) on delete cascade,
   user_name text not null,
-  role text not null default 'user' check (role in ('user', 'admin', 'manager')),
+  role text not null default 'user' check (role in ('user', 'manager')),
   created_at timestamptz not null default now()
 );
 
@@ -48,9 +48,8 @@ create table public.asset_requests (
   request_type text not null check (
     request_type in ('new_resource', 'check_in', 'replace_broken', 'purchase')
   ),
-  status text not null default 'pending_admin' check (
+  status text not null default 'pending_manager' check (
     status in (
-      'pending_admin',
       'pending_manager',
       'approved',
       'rejected',
@@ -64,7 +63,6 @@ create table public.asset_requests (
   category text,
   reason text,
   estimated_cost numeric(12, 2),
-  admin_note text,
   manager_note text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
@@ -131,7 +129,7 @@ stable
 security definer
 set search_path = public
 as $$
-  select public.current_app_role() in ('admin', 'manager');
+  select public.current_app_role() = 'manager';
 $$;
 
 create or replace function public.is_manager()

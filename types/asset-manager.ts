@@ -5,7 +5,7 @@ export type AssetRequest = Tables<"asset_requests">;
 export type AssetHistory = Tables<"asset_history">;
 export type Checkout = Tables<"checkout_assets">;
 export type Profile = Tables<"users">;
-export type Role = "user" | "admin" | "manager";
+export type Role = "user" | "manager";
 export type AssetStatus =
   | "deployed"
   | "ready to deploy"
@@ -16,7 +16,7 @@ export type DashboardView =
   | "checked_out"
   | "request_history"
   | "activity_history"
-  | "admin_queue"
+  | "request_queue"
   | "purchase_approvals"
   | "role_assignments"
   | "inventory";

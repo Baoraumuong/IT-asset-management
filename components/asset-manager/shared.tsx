@@ -154,6 +154,97 @@ export function NewAssetForm({
   );
 }
 
+export function InventoryImportForm({
+  importSummary,
+  onImport,
+  saving,
+}: {
+  importSummary: string;
+  onImport: (file: File) => Promise<boolean>;
+  saving: boolean;
+}) {
+  const [file, setFile] = useState<File | null>(null);
+
+  async function submitImport(event: React.FormEvent) {
+    event.preventDefault();
+    if (!file) return;
+
+    const ok = await onImport(file);
+    if (ok) setFile(null);
+  }
+
+  return (
+    <form
+      className="mb-4 grid gap-3 border-b border-zinc-200 pb-4 lg:grid-cols-[1fr_auto]"
+      onSubmit={submitImport}
+    >
+      <div>
+        <label className="block text-sm font-medium text-zinc-700" htmlFor="inventoryImport">
+          Import Excel inventory
+        </label>
+        <input
+          accept=".xlsx,.xls"
+          className="mt-1 block w-full rounded-md border border-zinc-300 px-3 py-2 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-zinc-100 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-zinc-700"
+          id="inventoryImport"
+          onChange={(event) => setFile(event.target.files?.[0] || null)}
+          type="file"
+        />
+        <p className="mt-2 text-xs text-zinc-500">
+          Columns: Item name, Category, Serial, Expiration date, Purchase cost (per item), Total cost, Total count.
+        </p>
+        {importSummary ? <p className="mt-2 text-sm text-emerald-700">{importSummary}</p> : null}
+      </div>
+      <button
+        className="self-end rounded-md bg-zinc-950 px-4 py-2 text-sm font-medium text-white disabled:bg-zinc-400"
+        disabled={saving || !file}
+        type="submit"
+      >
+        {saving ? "Importing..." : "Import"}
+      </button>
+    </form>
+  );
+}
+
+export function InventorySummary({ assets }: { assets: Asset[] }) {
+  const totalValue = assets.reduce((total, asset) => total + (asset.purchase_cost || 0), 0);
+  const countsByStatus = assets.reduce<Record<string, number>>((counts, asset) => {
+    counts[asset.status] = (counts[asset.status] || 0) + 1;
+    return counts;
+  }, {});
+  const statuses = [
+    ...assetStatusOptions,
+    ...Object.keys(countsByStatus).filter(
+      (status) => !assetStatusOptions.includes(status as AssetStatus)
+    ),
+  ];
+
+  return (
+    <section className="mb-5 border-b border-zinc-200 pb-5">
+      <div className="grid gap-5 lg:grid-cols-[minmax(220px,0.9fr)_minmax(0,2fr)] lg:items-end">
+        <div>
+          <div className="text-xs font-medium uppercase tracking-wide text-zinc-500">
+            Inventory Value
+          </div>
+          <div className="mt-2 text-3xl font-semibold text-zinc-950">{currency(totalValue)}</div>
+          <div className="mt-1 text-sm text-zinc-500">
+            {assets.length} item{assets.length === 1 ? "" : "s"} tracked
+          </div>
+        </div>
+        <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+          {statuses.map((status) => (
+            <div key={status} className="border-l border-zinc-200 pl-4">
+              <div className="text-2xl font-semibold text-zinc-950">
+                {countsByStatus[status] || 0}
+              </div>
+              <div className="mt-1 text-sm capitalize text-zinc-500">{prettyStatus(status)}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export function RequestRow({
   asset,
   children,
@@ -189,8 +280,8 @@ export function RequestRow({
             Requester: {requester?.user_name || "Unknown user"}
           </div>
           {request.reason ? <div className="mt-2 text-sm text-zinc-600">{request.reason}</div> : null}
-          {request.admin_note ? (
-            <div className="mt-2 text-xs text-zinc-500">Admin: {request.admin_note}</div>
+          {request.manager_note ? (
+            <div className="mt-2 text-xs text-zinc-500">Manager: {request.manager_note}</div>
           ) : null}
         </div>
         {children ? <div className="flex flex-wrap gap-2">{children}</div> : null}
@@ -240,6 +331,79 @@ export function RequestTable({
           })}
         </tbody>
       </table>
+    </div>
+  );
+}
+
+export function MyAssetsPanel({
+  assetsById,
+  myCheckouts,
+  onRequestCheckIn,
+  onReportBroken,
+  onReportLost,
+  saving,
+}: {
+  assetsById: Map<string, Asset>;
+  myCheckouts: Checkout[];
+  onRequestCheckIn: (assetId: string) => void;
+  onReportBroken: (assetId: string) => void;
+  onReportLost: (assetId: string) => void;
+  saving: boolean;
+}) {
+  return (
+    <div className="divide-y divide-zinc-200">
+      {myCheckouts.length ? (
+        myCheckouts.map((checkout) => {
+          const asset = assetsById.get(checkout.asset_id);
+          return (
+            <div
+              key={checkout.checkout_id}
+              className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between"
+            >
+              <div>
+                <div className="font-medium text-zinc-950">
+                  {asset?.asset_name || checkout.asset_id}
+                </div>
+                <div className="mt-1 text-sm text-zinc-500">
+                  ID {itemId(checkout.asset_id)} - {asset?.category || "Asset"} checked out on{" "}
+                  {timestamp(checkout.checkout_ts)}
+                </div>
+                <div className="mt-2">
+                  <StatusBadge status={asset?.status || "deployed"} />
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  className="rounded-md border border-zinc-300 px-3 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50"
+                  disabled={saving}
+                  onClick={() => onRequestCheckIn(checkout.asset_id)}
+                  type="button"
+                >
+                  Return Item
+                </button>
+                <button
+                  className="rounded-md border border-rose-200 px-3 py-2 text-sm font-medium text-rose-700 hover:bg-rose-50"
+                  disabled={saving}
+                  onClick={() => onReportBroken(checkout.asset_id)}
+                  type="button"
+                >
+                  Mark Broken
+                </button>
+                <button
+                  className="rounded-md border border-zinc-300 px-3 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50"
+                  disabled={saving}
+                  onClick={() => onReportLost(checkout.asset_id)}
+                  type="button"
+                >
+                  Report Lost
+                </button>
+              </div>
+            </div>
+          );
+        })
+      ) : (
+        <EmptyState text="No assets are checked out to you." />
+      )}
     </div>
   );
 }
@@ -348,7 +512,6 @@ export function AssetInventory({
   onCheckInAsset,
   onDeleteAsset,
   onStatusChange,
-  role,
   saving,
   setAssetAssignments,
   users,
@@ -360,14 +523,12 @@ export function AssetInventory({
   onCheckInAsset?: (assetId: string) => void;
   onDeleteAsset?: (assetId: string) => void;
   onStatusChange?: (assetId: string, status: AssetStatus) => void;
-  role: "admin" | "manager";
   saving: boolean;
   setAssetAssignments?: React.Dispatch<React.SetStateAction<Record<string, string>>>;
   users: Profile[];
 }) {
   const checkoutsByAssetId = new Map(checkouts.map((checkout) => [checkout.asset_id, checkout]));
   const usersById = new Map(users.map((user) => [user.user_id, user]));
-  const showActions = role === "admin" || role === "manager";
   const [assetPage, setAssetPage] = useState(0);
   const pageCount = Math.max(1, Math.ceil(assets.length / inventoryPageSize));
   const currentPage = Math.min(assetPage, pageCount - 1);
@@ -379,7 +540,7 @@ export function AssetInventory({
   return (
     <div className="space-y-4">
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[1240px] text-left text-sm">
+        <table className="w-full min-w-[1120px] text-left text-sm">
           <thead className="bg-zinc-50 text-xs uppercase tracking-wide text-zinc-500">
             <tr>
               <th className="px-4 py-3 font-semibold">Asset</th>
@@ -390,7 +551,7 @@ export function AssetInventory({
               <th className="px-4 py-3 font-semibold">Serial</th>
               <th className="px-4 py-3 font-semibold">Expiration</th>
               <th className="px-4 py-3 font-semibold">Assigned To</th>
-              {showActions ? <th className="px-4 py-3 font-semibold">Action</th> : null}
+              <th className="px-4 py-3 font-semibold">Action</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-200">
@@ -412,7 +573,7 @@ export function AssetInventory({
                   </td>
                   <td className="px-4 py-3 text-zinc-600">{asset.category}</td>
                   <td className="px-4 py-3">
-                    {role === "admin" && onStatusChange ? (
+                    {onStatusChange ? (
                       <select
                         className="w-44 rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm disabled:bg-zinc-100"
                         disabled={saving}
@@ -437,11 +598,11 @@ export function AssetInventory({
                   <td className="px-4 py-3 text-zinc-600">
                     {assignedUser?.user_name || "-"}
                   </td>
-                  {role === "admin" ? (
-                    <td className="px-4 py-3">
+                  <td className="px-4 py-3">
+                    <div className="flex min-w-[320px] flex-col gap-2">
                       {checkout ? (
                         <button
-                          className="rounded-md border border-zinc-300 px-3 py-2 text-sm font-medium text-zinc-700 disabled:opacity-60"
+                          className="w-fit rounded-md border border-zinc-300 px-3 py-2 text-sm font-medium text-zinc-700 disabled:opacity-60"
                           disabled={saving}
                           onClick={() => onCheckInAsset?.(asset.asset_id)}
                           type="button"
@@ -449,7 +610,7 @@ export function AssetInventory({
                           Check In
                         </button>
                       ) : (
-                        <div className="flex min-w-[280px] flex-col gap-2 sm:flex-row">
+                        <div className="flex flex-col gap-2 sm:flex-row">
                           <select
                             className="min-w-0 flex-1 rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm disabled:bg-zinc-100"
                             disabled={saving || !canCheckOut}
@@ -478,20 +639,16 @@ export function AssetInventory({
                           </button>
                         </div>
                       )}
-                    </td>
-                  ) : null}
-                  {role === "manager" ? (
-                    <td className="px-4 py-3">
                       <button
-                        className="rounded-md border border-rose-200 px-3 py-2 text-sm font-medium text-rose-700 disabled:opacity-60"
+                        className="w-fit rounded-md border border-rose-200 px-3 py-2 text-sm font-medium text-rose-700 disabled:opacity-60"
                         disabled={saving}
                         onClick={() => onDeleteAsset?.(asset.asset_id)}
                         type="button"
                       >
                         Remove
                       </button>
-                    </td>
-                  ) : null}
+                    </div>
+                  </td>
                 </tr>
               );
             })}

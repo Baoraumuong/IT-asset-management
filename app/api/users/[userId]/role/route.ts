@@ -18,7 +18,7 @@ export async function PATCH(req: Request, context: Context) {
   const nextRole = body?.role;
 
   if (!userId || !isRole(nextRole)) {
-    return responseError("role must be user, admin, or manager.", 400);
+    return responseError("role must be user or manager.", 400);
   }
 
   if (userId === user!.id) {
